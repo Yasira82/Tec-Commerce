@@ -63,7 +63,8 @@ describe('refreshAccessToken signs out on 401 only (C-5)', () => {
     expect(loggedOut()).toBe(true);
   });
 
-  for (const status of [503, 500, 502, 429, 404]) {
+  // 403 included on purpose: the rule is 401 ONLY, not «any refusal-looking status».
+  for (const status of [403, 503, 500, 502, 429, 404]) {
     it(`${status} → null, and the session is kept`, async () => {
       stub({ status });
       const { refreshAccessToken } = await import('@/lib-client/pi/pi-auth');
