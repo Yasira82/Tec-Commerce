@@ -1,11 +1,12 @@
 'use client';
 
-import { useState }                    from 'react';
+import { useState, useRef }            from 'react';
 import { Order, OrderTimelineEvent }   from '../types';
 
 interface Props {
   order:     Order;
-  onReview?: (orderId: string, rating: number, comment: string) => void;
+  /** Resolves false when the review was not confirmed: the form then stays open. */
+  onReview?: (orderId: string, rating: number, comment: string) => Promise<boolean | void> | void;
 }
 
 // ── Status config ──────────────────────────────────────────────
@@ -106,12 +107,21 @@ function ReviewForm({ onSubmit, onCancel }: {
   const [rating,     setRating]     = useState(5);
   const [comment,    setComment]    = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // A ref, not the state: two taps in the same frame both see submitting === false (R5-5).
+  const inFlight = useRef(false);
 
   const handleSubmit = async () => {
-    if (!comment.trim()) return;
+    if (!comment.trim() || inFlight.current) return;
+    inFlight.current = true;
     setSubmitting(true);
-    await onSubmit(rating, comment);
-    setSubmitting(false);
+    try {
+      await onSubmit(rating, comment);
+    } catch {
+      // the page shows the message; the form stays usable
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -125,7 +135,7 @@ function ReviewForm({ onSubmit, onCancel }: {
           </button>
         ))}
       </div>
-      <textarea value={comment} onChange={e => setComment(e.target.value)}
+      <textarea value={comment} onChange={e => setComment(e.target.value)} maxLength={2000}
         placeholder="Share your experience..."
         style={{ width: '100%', background: '#0B1020', border: '1px solid #ffffff10', borderRadius: 10, padding: '10px 12px', color: '#fff', fontSize: 12, resize: 'none', outline: 'none', marginBottom: 10, boxSizing: 'border-box', fontFamily: 'inherit' }}
         rows={3} />
@@ -154,8 +164,8 @@ export function OrderCard({ order, onReview }: Props) {
 
   const handleReview = async (rating: number, comment: string) => {
     if (!onReview) return;
-    await onReview(order.id, rating, comment);
-    setShowReview(false);
+    const saved = await onReview(order.id, rating, comment);
+    if (saved !== false) setShowReview(false);
   };
 
   return (

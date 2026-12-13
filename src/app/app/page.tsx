@@ -17,6 +17,7 @@ import { EditProductModal }                         from './components/EditProdu
 import { SellerOrderCard }                          from './components/SellerOrderCard';
 import { CommerceDrawer }                           from './components/CommerceDrawer';
 import { Product, Order, MainTab }                  from './types';
+import { REVIEW_UNCONFIRMED }                       from '@/lib/commerce/review-text';
 import { createPaymentRecord, createU2APayment, takePaymentRecordRefusal, holdForHub, recordPaidOrder, releaseHeldOrder }    from '@/lib/pi-payment';
 // ADR-007/C-12 §3: flag-aware (sessionStorage OR referrer) — see hub-entry.ts
 import { isHubNavigation }                          from '@/lib-client/pi/hub-entry';
@@ -282,15 +283,32 @@ function CommercePageInner() {
     showToast('Product updated! ✅');
   }, [showToast]);
 
-  const handleReview = useCallback(async (orderId: string, rating: number, comment: string) => {
+  // R5: one review of an order at a time (a double tap sends ONE request), and every
+  // answer that is not a success says so on screen. The review is never sent again by
+  // the page: a timeout or a 5xx may have saved it. Returns whether it was saved, so the
+  // form stays open (with the person's text) when it was not confirmed.
+  const reviewsInFlight = useRef<Set<string>>(new Set());
+  const handleReview = useCallback(async (orderId: string, rating: number, comment: string): Promise<boolean> => {
+    if (reviewsInFlight.current.has(orderId)) return false;
+    reviewsInFlight.current.add(orderId);
     try {
       const res = await fetch(`/api/bff/commerce/orders/${orderId}/review`, {
         method: 'POST', credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'x-csrf-token': getCsrfToken() },
         body: JSON.stringify({ rating, comment }),
       });
-      if (res.ok) { showToast('Review submitted! ⭐'); fetchOrders(); }
-    } catch { showToast('Failed to submit review', 'error'); }
+      if (res.ok) { showToast('Review submitted! ⭐'); fetchOrders(); return true; }
+      const body = await res.json().catch(() => null) as { message?: unknown } | null;
+      const message = typeof body?.message === 'string' && body.message.trim() ? body.message : REVIEW_UNCONFIRMED;
+      showToast(message, 'error');
+      fetchOrders(); // the current state, in case the review was saved after all
+      return false;
+    } catch {
+      showToast(REVIEW_UNCONFIRMED, 'error');
+      return false;
+    } finally {
+      reviewsInFlight.current.delete(orderId);
+    }
   }, [fetchOrders, showToast]);
 
   const handleStatusUpdate = useCallback(async (orderId: string, status: string, note?: string) => {
