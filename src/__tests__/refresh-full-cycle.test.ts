@@ -163,3 +163,39 @@ describe('refused → 401; temporary → 503 + Retry-After; nothing written or c
     expect(authHeaders).toEqual([]);
   });
 });
+
+describe('signing out clears the refresh token, with the attributes it was created with', () => {
+  it('logout → tec_refresh_token cleared host-only, Path=/, Secure, SameSite=None, Partitioned, HttpOnly', async () => {
+    const jar = await signedIn();
+    const created = (await call('pi-login', {}, { accessToken: 'pi' })).headers.getSetCookie().find((c) => c.startsWith('tec_refresh_token='))!;
+    const res = await call('logout', jar);
+    const cleared = res.headers.getSetCookie().find((c) => c.startsWith('tec_refresh_token='));
+    expect(cleared).toMatch(/Max-Age=0/i);
+    for (const attr of [/Path=\//i, /Secure/i, /SameSite=none/i, /Partitioned/i, /HttpOnly/i]) {
+      expect(created).toMatch(attr);
+      expect(cleared).toMatch(attr);
+    }
+    expect(created).not.toMatch(/Domain=/i);
+    expect(cleared).not.toMatch(/Domain=/i);
+    absorb(jar, res);
+    expect(jar.tec_refresh_token).toBeUndefined();
+    const after = await call('refresh', jar);
+    expect(after.status).toBe(401);                       // nothing left to bring the session back
+  });
+});
+
+describe('KNOWN GAP (recorded, not fixed here): tec_user after auth-service moves the session', () => {
+  // auth-service may move a session that sat on a duplicate account to the Pioneer's OLDEST
+  // account, and says which in `user.id` (tec-core-backend #395/#396). The Hub follows it
+  // (`withAccountId`); this route re-issues tec_user exactly as it was. This test shows the
+  // gap: after such a refresh the new tokens are for the oldest account, tec_user still
+  // names the duplicate. A separate issue; see PR #101.
+  it('the refresh answers for account u-oldest; tec_user still says u-1', async () => {
+    const jar = await signedIn();
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ token: 'access-x', refreshToken: 'refresh-x', user: { id: 'u-oldest' } })));
+    const res = await call('refresh', jar);
+    expect(res.status).toBe(200);
+    absorb(jar, res);
+    expect(JSON.parse(jar.tec_user!).id).toBe('u-1');
+  });
+});

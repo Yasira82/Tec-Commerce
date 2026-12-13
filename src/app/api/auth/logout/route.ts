@@ -25,6 +25,12 @@ export async function POST(req: NextRequest) {
   res.cookies.set('tec_access_token', '', gone);
   res.cookies.set('tec_user',         '', gone);
   res.cookies.set('tec_csrf',         '', gone);
+  // The refresh token too, with the attributes pi-login creates it with: host-only (no
+  // Domain), Path=/, Secure, SameSite=None, Partitioned. Since the refresh route works
+  // (13 Dec 2026), a refresh token left behind after a sign-out would bring the session
+  // back. HttpOnly, so only this route can clear it. (auth-service does not revoke it on
+  // logout — the rotation design's open item; the cookie is what this app controls.)
+  res.cookies.set('tec_refresh_token', '', { ...gone, domain: undefined, httpOnly: true });
 
   return res;
 }
