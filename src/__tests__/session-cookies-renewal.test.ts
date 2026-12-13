@@ -22,7 +22,8 @@ beforeEach(() => {
   process.env.API_GATEWAY_URL = 'https://gw';
   process.env.COOKIE_DOMAIN   = '.tecosystem.app';
   vi.spyOn(global, 'fetch').mockImplementation(async () => new Response(JSON.stringify({
-    token: 'new', accessToken: 'new', data: { token: 'new' }, tokens: { accessToken: 'new' },
+    // auth-service always rotates: a new refresh token with the access token (refresh-full-cycle.test.ts).
+    token: 'new', refreshToken: 'new-refresh', accessToken: 'new', data: { token: 'new' }, tokens: { accessToken: 'new' },
   }), { status: 200 }));
 });
 

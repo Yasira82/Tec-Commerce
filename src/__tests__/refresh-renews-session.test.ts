@@ -29,7 +29,8 @@ const setCookieFor = (res: Response, name: string) =>
 describe('refresh keeps the session whole', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json(
-      { token: 'new-token', accessToken: 'new-token', data: { token: 'new-token', accessToken: 'new-token' } },
+      // auth-service always rotates: the new access token AND a new refresh token (refresh-full-cycle.test.ts).
+      { token: 'new-token', refreshToken: 'new-refresh', accessToken: 'new-token', data: { token: 'new-token', accessToken: 'new-token' } },
     )));
   });
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
