@@ -165,7 +165,7 @@ describe('refused → 401; temporary → 503 + Retry-After; nothing written or c
 });
 
 describe('signing out clears the refresh token, with the attributes it was created with', () => {
-  it('logout → tec_refresh_token cleared host-only, Path=/, Secure, SameSite=None, Partitioned, HttpOnly', async () => {
+  it('logout → the browser no longer holds tec_refresh_token: cleared host-only, Path=/, Secure, SameSite=None, Partitioned, HttpOnly', async () => {
     const jar = await signedIn();
     const created = (await call('pi-login', {}, { accessToken: 'pi' })).headers.getSetCookie().find((c) => c.startsWith('tec_refresh_token='))!;
     const res = await call('logout', jar);
@@ -180,7 +180,19 @@ describe('signing out clears the refresh token, with the attributes it was creat
     absorb(jar, res);
     expect(jar.tec_refresh_token).toBeUndefined();
     const after = await call('refresh', jar);
-    expect(after.status).toBe(401);                       // nothing left to bring the session back
+    expect(after.status).toBe(401);                       // the BROWSER holds nothing to bring the session back
+  });
+
+  // KNOWN GAP (recorded, not fixed here): logout clears the cookie, but auth-service does not
+  // REVOKE the refresh token (REFRESH_ROTATION_DESIGN.md: «Logout never revokes a refresh
+  // token»). A copy of the token value taken before the sign-out still refreshes until it
+  // expires. The fix belongs in auth-service (a revoke on logout) and in this route calling it.
+  it('the SAME token, presented again after logout, is still accepted — no server-side revocation yet', async () => {
+    const jar = await signedIn();
+    const copied = jar.tec_refresh_token!;                // a copy taken before the sign-out
+    absorb(jar, await call('logout', jar));
+    const replay = await call('refresh', { ...jar, tec_refresh_token: copied });
+    expect(replay.status).toBe(200);
   });
 });
 
