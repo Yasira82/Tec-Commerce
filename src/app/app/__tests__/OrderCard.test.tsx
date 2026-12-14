@@ -39,6 +39,18 @@ describe('OrderCard', () => {
     expect(screen.getByText(/pending/i)).toBeDefined();
   });
 
+  it('order مدفوع (PAID من commerce-service) يظهر Paid مش Pending', () => {
+    render(React.createElement(OrderCard, { order: makeOrder({ status: 'PAID' as Order['status'] }) }));
+    expect(screen.getAllByText(/paid/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^pending$/i)).toBeNull();
+  });
+
+  it('order في PROCESSING يظهر Processing مش Pending', () => {
+    render(React.createElement(OrderCard, { order: makeOrder({ status: 'PROCESSING' as Order['status'] }) }));
+    expect(screen.getAllByText(/processing/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^pending$/i)).toBeNull();
+  });
+
   it('يعرض status badge للـ delivered', () => {
     render(React.createElement(OrderCard, { order: makeOrder({ status: 'delivered' }) }));
     expect(screen.getByText(/delivered/i)).toBeDefined();

@@ -168,3 +168,16 @@ describe('fetchWithTimeout', () => {
     expect((init as RequestInit).method).toBe('POST');
   });
 });
+
+describe('checkBackendHealth timeout', () => {
+  beforeEach(() => { vi.resetModules(); });
+
+  it('says the server was slow instead of "signal timed out"', async () => {
+    const err = new Error('signal timed out'); err.name = 'TimeoutError';
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(err);
+    const { checkBackendHealth } = await import('../lib/health-check');
+    const result = await checkBackendHealth();
+    expect(result.online).toBe(false);
+    expect(result.error).toBe('The server took too long to answer.');
+  });
+});

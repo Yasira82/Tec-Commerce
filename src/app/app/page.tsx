@@ -318,15 +318,19 @@ function CommercePageInner() {
         headers: { 'Content-Type': 'application/json', 'x-csrf-token': getCsrfToken() },
         body: JSON.stringify({ status, note }),
       });
-      if (res.ok) { showToast('Order updated ✅'); fetchSellerOrders(); }
+      // A seller can also be a buyer of the same order (and the Orders tab shares this
+      // page), so refresh both lists: refreshing only Sales left Orders showing the old
+      // status until a full reload.
+      if (res.ok) { showToast('Order updated ✅'); fetchSellerOrders(); fetchOrders(); }
       else {
         // commerce says why (already shipped, shared cart, …) — show it, and the fresh list.
         const body = await res.json().catch(() => null) as { message?: string } | null;
         showToast(body?.message ?? 'Failed to update', 'error');
         fetchSellerOrders();
+        fetchOrders();
       }
     } catch { showToast('Failed to update', 'error'); }
-  }, [fetchSellerOrders, showToast]);
+  }, [fetchSellerOrders, fetchOrders, showToast]);
 
   useEffect(() => {
     fetchProducts();
