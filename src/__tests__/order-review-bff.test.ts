@@ -123,6 +123,15 @@ describe('R5-2 — commerce-service answers keep their status, and their message
     vi.stubGlobal('fetch', vi.fn(async () => answer(400, { message: { detail: 'object' } })));
     expect((await post(ORDER, { rating: 5, comment: 'x' })).body.message).toBe(FALLBACK);
   });
+
+  it.each([301, 302, 304, 307])('a %i with a message → 502 and the fallback text, never the message', async (status) => {
+    const fetchMock = vi.fn(async () => answer(status, { message: 'Moved to /internal/admin' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const r = await post(ORDER, { rating: 5, comment: 'x' });
+    expect(r.status).toBe(502);
+    expect(r.body.message).toBe(FALLBACK);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('R5-3 — the network and the server', () => {
