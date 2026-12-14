@@ -13,8 +13,13 @@ interface Props {
 const STATUS_CONFIG: Record<string, {
   label: string; color: string; icon: string; step: number;
 }> = {
-  pending:   { label: 'Pending',   color: '#f59e0b', icon: '⏳', step: 0 },
-  confirmed: { label: 'Confirmed', color: '#3b82f6', icon: '✓',  step: 1 },
+  pending:    { label: 'Pending',    color: '#f59e0b', icon: '⏳', step: 0 },
+  // commerce-service returns PAID once payment completes and PROCESSING while the
+  // seller prepares it. Both sit on the "Confirmed" step; without them a paid order
+  // fell back to Pending in the buyer's list.
+  paid:       { label: 'Paid',       color: '#3b82f6', icon: '💳', step: 1 },
+  processing: { label: 'Processing', color: '#3b82f6', icon: '📦', step: 1 },
+  confirmed:  { label: 'Confirmed',  color: '#3b82f6', icon: '✓',  step: 1 },
   shipped:   { label: 'Shipped',   color: '#06b6d4', icon: '🚚', step: 2 },
   delivered: { label: 'Delivered', color: '#10b981', icon: '✅', step: 3 },
   cancelled: { label: 'Cancelled', color: '#ef4444', icon: '❌', step: -1 },
