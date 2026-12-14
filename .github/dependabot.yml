@@ -7,18 +7,17 @@ updates:
       day: monday
       time: '09:00'
     open-pull-requests-limit: 5
+    # Major version bumps are coordinated MANUALLY across the platform (same
+    # policy as tec-template-base): it pins Next 15, React 18 and
+    # @sentry/nextjs v8. Ignore ALL majors; propose only minor/patch.
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+    # One grouped PR for all minor+patch (prod + dev) instead of a swarm.
     groups:
       dependencies:
         patterns:
           - '*'
-    ignore:
-      - dependency-name: 'next'
-        update-types: ['version-update:semver-major']
-      - dependency-name: 'react'
-        update-types: ['version-update:semver-major']
-      - dependency-name: 'react-dom'
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@yasser172/tec-sdk'
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@yasser172/tec-shared'
-        update-types: ['version-update:semver-major']
+        update-types:
+          - 'minor'
+          - 'patch'
