@@ -5,7 +5,7 @@ import { OrderCard } from './OrderCard';
 
 interface Props {
   orders:     Order[];
-  onReview?:  (orderId: string, rating: number, comment: string) => void;
+  onReview?:  (orderId: string, rating: number, comment: string) => Promise<boolean | void> | void;
   onShop:     () => void;
 }
 
