@@ -68,4 +68,22 @@ describe('useBackendHealth', () => {
     expect(checkMock).toHaveBeenCalledTimes(2);
     expect(result.current.online).toBe(true);
   });
+
+  it('a check still paused after the return delay is followed by a fresh check (no dropped recheck)', async () => {
+    let finish: (v: typeof OFFLINE) => void = () => {};
+    checkMock.mockImplementationOnce(() => new Promise((r) => { finish = r; }));
+    checkMock.mockResolvedValue(ONLINE);
+    const { result } = renderHook(() => useBackendHealth(0));
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });   // check starts
+    act(() => { setVisibility('hidden'); });                                // user leaves
+    act(() => { setVisibility('visible'); });                               // user returns
+    // The return delay passes while the old request is still paused.
+    await act(async () => { await vi.advanceTimersByTimeAsync(HEALTH_RESUME_DELAY_MS + 500); });
+    expect(checkMock).toHaveBeenCalledTimes(1);
+    await act(async () => { finish(OFFLINE); });                            // old one times out
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(checkMock).toHaveBeenCalledTimes(2);                             // queued recheck ran
+    expect(result.current.online).toBe(true);
+    expect(result.current.isChecking).toBe(false);
+  });
 });
