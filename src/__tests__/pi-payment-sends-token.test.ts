@@ -18,7 +18,7 @@ const gateway = () =>
     ({ ok: true, status: 200, json: async () => ({}) }) as Response);
 
 const approveBody = (spy: ReturnType<typeof vi.spyOn>) => {
-  const call = spy.mock.calls.find(([u]) => String(u).includes('payment/approve'));
+  const call = spy.mock.calls.find((c: unknown[]) => String(c[0]).includes('payment/approve'));
   expect(call).toBeTruthy();
   return JSON.parse(String((call![1] as RequestInit).body));
 };
